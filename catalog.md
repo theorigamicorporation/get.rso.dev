@@ -2214,6 +2214,44 @@ wget -qO- get.rso.dev/get-nload | sh -s -- --update
 # alt: curl -sL get.rso.dev/get-nload | sh -s -- --update
 ```
 
+### get-pgrok
+
+pgrok client: expose a local port through a self-hosted pgrokd (ngrok alternative)
+
+**Supported:** All Linux distributions
+**Methods:** github-release
+**Prereqs:** curl|wget
+**Safety:** idempotent
+**Tags:** tunnel, ngrok, reverse-proxy, ssh, localhost, webhook
+**Hash:** `a993072f6837`
+
+<!-- tests:get-pgrok hash:a993072f6837 amazonlinux-2023:pass debian-12:pass debian-13:pass rockylinux-rockylinux-10:fail rockylinux-rockylinux-9:pass ubuntu-22.04:pass ubuntu-24.04:pass ubuntu-25.04:pass -->
+
+```bash
+wget -qO- get.rso.dev/get-pgrok | sh
+# alt: curl -sL get.rso.dev/get-pgrok | sh
+```
+
+**Options:**
+
+| Flag | Description |
+|------|-------------|
+| `-i`, `--interactive` | Show interactive menu to pick install method |
+| `-m`, `--method=METHOD` | Use a specific install method |
+| `-u`, `--update` | Update to latest version if already installed |
+| `-f`, `--force` | Force reinstall regardless of current version |
+| `-h`, `--help` | Show help message |
+
+```bash
+# Install via specific method
+wget -qO- get.rso.dev/get-pgrok | sh -s -- --method=github-release
+# alt: curl -sL get.rso.dev/get-pgrok | sh -s -- --method=github-release
+
+# Update existing install
+wget -qO- get.rso.dev/get-pgrok | sh -s -- --update
+# alt: curl -sL get.rso.dev/get-pgrok | sh -s -- --update
+```
+
 ### get-socat
 
 Multipurpose relay for bidirectional data transfer

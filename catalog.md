@@ -2223,9 +2223,9 @@ pgrok client: expose a local port through a self-hosted pgrokd (ngrok alternativ
 **Prereqs:** curl|wget
 **Safety:** idempotent
 **Tags:** tunnel, ngrok, reverse-proxy, ssh, localhost, webhook
-**Hash:** `a993072f6837`
+**Hash:** `4c0f86b45637`
 
-<!-- tests:get-pgrok hash:a993072f6837 amazonlinux-2023:pass debian-12:pass debian-13:pass rockylinux-rockylinux-10:fail rockylinux-rockylinux-9:pass ubuntu-22.04:pass ubuntu-24.04:pass ubuntu-25.04:pass -->
+<!-- tests:get-pgrok hash:4c0f86b45637 amazonlinux-2023:pass debian-12:pass debian-13:pass rockylinux-rockylinux-10:fail rockylinux-rockylinux-9:pass ubuntu-22.04:pass ubuntu-24.04:pass ubuntu-25.04:pass -->
 
 ```bash
 wget -qO- get.rso.dev/get-pgrok | sh

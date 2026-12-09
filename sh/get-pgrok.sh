@@ -15,7 +15,7 @@
 # @verify pgrok --version
 # @prereqs curl|wget
 # =============================================================================
-SCRIPT_VERSION="0.1"
+SCRIPT_VERSION="0.2"
 SCRIPT_NAME="GET PGROK"
 
 TOOL_NAME="pgrok"
@@ -54,6 +54,8 @@ Usage: get-pgrok.sh [OPTIONS]
 
 Install the pgrok client across Linux distributions with automatic distro detection.
 The client should match your pgrokd version: set PGROK_VERSION=v1.8.0 to pin one.
+The archive is checked against the sha256 digest GitHub publishes for the
+release asset; the install stops if the digest is missing or does not match.
 
 Options:
   -i, --interactive       Show interactive menu to pick install method
@@ -251,6 +253,73 @@ ensure_extract_tools() {
     return 0
 }
 
+# Print the sha256 hex of a file with whichever tool the system has.
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 -r "$1" | cut -d' ' -f1
+    else
+        return 1
+    fi
+}
+
+# Print the "sha256:<hex>" digest GitHub publishes for one asset of a release
+# (releases/tags/<tag> -> assets[].name / .digest). Prints nothing if the
+# release or the asset has no digest.
+get_asset_digest() {
+    _ad_tag="$1"; _ad_name="$2"
+    _ad_url="https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${_ad_tag}"
+    _ad_json=""
+    if command -v curl >/dev/null 2>&1; then
+        _ad_json=$(curl -fsSL -H 'Accept: application/vnd.github+json' "$_ad_url" 2>/dev/null) || _ad_json=""
+    elif command -v wget >/dev/null 2>&1; then
+        _ad_json=$(wget -qO- --header='Accept: application/vnd.github+json' "$_ad_url" 2>/dev/null) || _ad_json=""
+    fi
+    [ -z "$_ad_json" ] && return 0
+    # One key per line, then keep only "name" and "digest". Within an asset
+    # object "name" comes before "digest"; a "name" that is not ours resets the
+    # match, so an asset without a digest yields nothing.
+    # shellcheck disable=SC2020
+    printf '%s\n' "$_ad_json" | tr ',{}[]' '\n\n\n\n\n' \
+        | grep -E '^[[:space:]]*"(name|digest)"[[:space:]]*:' \
+        | sed 's/^[[:space:]]*"\([a-z]*\)"[[:space:]]*:[[:space:]]*"\{0,1\}\([^"]*\)"\{0,1\}.*/\1 \2/' \
+        | {
+            _ad_hit=0
+            while read -r _ad_key _ad_val; do
+                if [ "$_ad_key" = "name" ]; then
+                    if [ "$_ad_val" = "$_ad_name" ]; then _ad_hit=1; else _ad_hit=0; fi
+                elif [ "$_ad_key" = "digest" ] && [ "$_ad_hit" = 1 ]; then
+                    printf '%s' "$_ad_val"; break
+                fi
+            done
+        }
+}
+
+# Fail closed: no published digest, no hash tool or a mismatch all stop here.
+verify_asset() {
+    _va_file="$1"; _va_tag="$2"; _va_name="$3"
+    _va_digest=$(get_asset_digest "$_va_tag" "$_va_name")
+    case "$_va_digest" in
+        sha256:*) _va_want=$(printf '%s' "${_va_digest#sha256:}" | tr '[:upper:]' '[:lower:]') ;;
+        *)
+            log "No sha256 digest published for ${_va_name} (${_va_tag}); the GitHub API may be rate limited. Refusing to install." "ERR"
+            exit 1 ;;
+    esac
+    if [ "${#_va_want}" -ne 64 ] || printf '%s' "$_va_want" | grep -q '[^0-9a-f]'; then
+        log "Malformed digest for ${_va_name}: ${_va_digest}" "ERR"; exit 1
+    fi
+    _va_have=$(sha256_of "$_va_file") || {
+        log "No sha256 tool found (sha256sum, shasum or openssl); cannot verify ${_va_name}" "ERR"; exit 1
+    }
+    if [ "$_va_have" != "$_va_want" ]; then
+        log "Checksum mismatch for ${_va_name}: expected ${_va_want}, got ${_va_have}" "ERR"; exit 1
+    fi
+    log "Checksum verified: sha256 ${_va_have}" "INFO"
+}
+
 install_via_github_release() {
     log "Installing $TOOL_NAME via GitHub release..." "INFO"
     _version="$PGROK_VERSION"
@@ -276,6 +345,7 @@ install_via_github_release() {
     elif command -v wget >/dev/null 2>&1; then
         wget -q -O "${_tmp_dir}/${_asset}" "$_download_url"
     fi
+    verify_asset "${_tmp_dir}/${_asset}" "$_version" "$_asset"
 
     ensure_extract_tools tar gzip find
     tar -xzf "${_tmp_dir}/${_asset}" -C "$_tmp_dir"
